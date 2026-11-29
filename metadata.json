@@ -1,0 +1,6 @@
+{
+  "name": "EdgeLLM 终端",
+  "description": "面向端侧大模型的双后端（GGUF JNI + ONNX Runtime）流式推理工作台，支持模型校验、内存预算估算与对话模板调试。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

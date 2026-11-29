@@ -1,0 +1,67 @@
+[
+  {
+    "id": "qwen3-0.6b-q4",
+    "name": "Qwen3-0.6B-Q4_K_M",
+    "backend": "GGUF",
+    "arch": "qwen3",
+    "quantization": "Q4_K_M",
+    "sizeMb": 420,
+    "recommendedCtx": 4096,
+    "chatTemplate": "QWEN_CHATML",
+    "sha256": "pending_verify_from_upstream",
+    "url": "https://hf-mirror.com/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf",
+    "summary": "极轻量端侧推理，8GB 手机秒回（30-60 tok/s），适合日常问答与快速验证。"
+  },
+  {
+    "id": "qwen3-1.7b-q4",
+    "name": "Qwen3-1.7B-Q4_K_M",
+    "backend": "GGUF",
+    "arch": "qwen3",
+    "quantization": "Q4_K_M",
+    "sizeMb": 1120,
+    "recommendedCtx": 4096,
+    "chatTemplate": "QWEN_CHATML",
+    "sha256": "pending_verify_from_upstream",
+    "url": "https://hf-mirror.com/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf",
+    "summary": "端侧黄金甜点档（15-25 tok/s），兼顾中文理解与手机内存余量。"
+  },
+  {
+    "id": "qwen35-4b-q6",
+    "name": "Qwen3.5-4B-UD-Q6_K_XL",
+    "backend": "GGUF",
+    "arch": "qwen3",
+    "quantization": "Q6_K_XL",
+    "sizeMb": 2860,
+    "recommendedCtx": 2048,
+    "chatTemplate": "QWEN_CHATML",
+    "sha256": "pending_verify_from_upstream",
+    "url": "https://hf-mirror.com/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+    "summary": "高负载旗舰档（约 3.5GB+ 内存，5-12 tok/s），长对话易触发温控降频。"
+  },
+  {
+    "id": "gemma3-1b-q4",
+    "name": "Gemma-3-1B-IT-Q4_K_M",
+    "backend": "GGUF",
+    "arch": "gemma3",
+    "quantization": "Q4_K_M",
+    "sizeMb": 780,
+    "recommendedCtx": 4096,
+    "chatTemplate": "GEMMA",
+    "sha256": "pending_verify_from_upstream",
+    "url": "https://hf-mirror.com/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf",
+    "summary": "Google 轻量化指令微调模型，使用 <start_of_turn> 对话模板。"
+  },
+  {
+    "id": "bicrossgate-30m-onnx",
+    "name": "BiCrossGate-30M-INT8",
+    "backend": "ONNX",
+    "arch": "bicrossgate",
+    "quantization": "INT8",
+    "sizeMb": 34,
+    "recommendedCtx": 1024,
+    "chatTemplate": "CUSTOM",
+    "sha256": "local_import_only",
+    "url": "",
+    "summary": "自研 30M 级轻量端侧架构，由 ONNX Runtime (OrtSession) 直接加载推理。"
+  }
+]
