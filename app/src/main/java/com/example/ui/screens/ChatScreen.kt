@@ -142,7 +142,13 @@ fun ChatScreen(
     }
 
   Box(
-    modifier = modifier.fillMaxSize().padding(start = leftRailClearance),
+    // imePadding() lives here, at the single root shared by the scrollable content (Layer 1,
+    // including the empty state's "导入模型" button) and the floating input composer
+    // (Layer 3) below. Previously only Layer 3 had its own imePadding(), so when the keyboard
+    // opened only the composer rose to meet it while the empty-state content stayed put —
+    // the composer visually flew up and overlapped it. Consuming the IME inset once here
+    // makes every layer rise together by the same amount, so their relative layout never breaks.
+    modifier = modifier.fillMaxSize().padding(start = leftRailClearance).imePadding(),
     contentAlignment = Alignment.Center,
   ) {
     // Layer 1: Scrollable canvas captured by chatBackdrop
@@ -212,9 +218,9 @@ fun ChatScreen(
                 backdrop = chatBackdrop,
                 isDarkTheme = isDarkTheme,
                 shape = CircleShape,
-                blurRadius = 6.dp,
-                refractionHeight = 14.dp,
-                refractionAmount = 28.dp,
+                blurRadius = 18.dp,
+                refractionHeight = 10.dp,
+                refractionAmount = 20.dp,
               )
               .padding(start = 2.dp, end = 12.dp),
           verticalAlignment = Alignment.CenterVertically,
@@ -258,9 +264,9 @@ fun ChatScreen(
                 backdrop = chatBackdrop,
                 isDarkTheme = isDarkTheme,
                 shape = CircleShape,
-                blurRadius = 6.dp,
-                refractionHeight = 14.dp,
-                refractionAmount = 28.dp,
+                blurRadius = 18.dp,
+                refractionHeight = 10.dp,
+                refractionAmount = 20.dp,
               )
               .padding(horizontal = 4.dp),
           verticalAlignment = Alignment.CenterVertically,
@@ -353,7 +359,6 @@ fun ChatScreen(
       modifier =
         Modifier.align(Alignment.BottomCenter)
           .navigationBarsPadding()
-          .imePadding()
           .padding(bottom = bottomBarClearance - 4.dp)
           .widthIn(max = 520.dp)
           .fillMaxWidth()
@@ -366,9 +371,9 @@ fun ChatScreen(
               backdrop = chatBackdrop,
               isDarkTheme = isDarkTheme,
               shape = RoundedCornerShape(24.dp),
-              blurRadius = 6.dp,
-              refractionHeight = 16.dp,
-              refractionAmount = 32.dp,
+              blurRadius = 20.dp,
+              refractionHeight = 12.dp,
+              refractionAmount = 24.dp,
             )
             .padding(start = 16.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -362,10 +362,10 @@ fun LabScreen(
           .liquidGlass(
             backdrop = labBackdrop,
             isDarkTheme = isDark,
-            shape = RoundedCornerShape(22.dp),
-            blurRadius = 6.dp,
-            refractionHeight = 16.dp,
-            refractionAmount = 32.dp,
+            shape = RoundedCornerShape(18.dp),
+            blurRadius = 18.dp,
+            refractionHeight = 10.dp,
+            refractionAmount = 20.dp,
           )
           .padding(horizontal = 16.dp, vertical = 14.dp),
       horizontalArrangement = Arrangement.SpaceBetween,

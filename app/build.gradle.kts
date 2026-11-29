@@ -21,6 +21,16 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // Restrict the native GGUF backend to the ABIs real Android devices ship;
+    // x86 32-bit is intentionally excluded (llama.cpp needs 64-bit for usable context sizes).
+    ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+
+    externalNativeBuild {
+      cmake {
+        arguments += listOf("-DANDROID_STL=c++_shared")
+      }
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -63,6 +73,14 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+  }
+  // NOTE: previously missing entirely, so app/src/main/cpp/CMakeLists.txt was never
+  // invoked by Gradle and libllama_jni.so was never produced by any build variant.
+  externalNativeBuild {
+    cmake {
+      path = file("src/main/cpp/CMakeLists.txt")
+      version = "3.22.1"
+    }
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {

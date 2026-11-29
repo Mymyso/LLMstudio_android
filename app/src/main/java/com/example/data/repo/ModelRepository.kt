@@ -86,6 +86,31 @@ class ModelRepository(
       modelDao.insertIgnoreAll(entities)
     }
 
+  /**
+   * Imports a `tokenizer.json` (HuggingFace format) via SAF and attaches it to [model],
+   * so [OnnxInferenceEngine]/[HfTokenizer] can do real vocab-aware encode/decode instead of
+   * the raw-byte fallback. GGUF models do not need this — llama.cpp reads the tokenizer
+   * straight out of the GGUF file's own embedded metadata.
+   */
+  suspend fun importTokenizerForModel(model: LocalModelEntity, uri: Uri): Result<LocalModelEntity> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val destFile = File(modelsDir, "${model.id}_tokenizer.json")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+          FileOutputStream(destFile).use { output -> input.copyTo(output) }
+        } ?: throw IllegalStateException("无法读取所选 tokenizer.json 文件流")
+
+        if (com.example.domain.engine.HfTokenizer.tryLoad(destFile) == null) {
+          destFile.delete()
+          throw IllegalArgumentException("无法解析该 tokenizer.json（需要 BPE + vocab/merges 格式）")
+        }
+
+        val updated = model.copy(tokenizerPath = destFile.absolutePath)
+        modelDao.upsert(updated)
+        updated
+      }
+    }
+
   suspend fun downloadModel(model: LocalModelEntity): Result<LocalModelEntity> =
     withContext(Dispatchers.IO) {
       if (model.sourceUrl.isBlank()) {

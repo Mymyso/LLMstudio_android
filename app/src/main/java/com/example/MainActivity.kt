@@ -195,7 +195,7 @@ fun EdgeLlmWorkbenchApp(container: AppContainer, isDarkTheme: Boolean) {
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val useRail = maxWidth >= 640.dp
-    val bottomGlassClearance = if (useRail) 12.dp else 74.dp
+    val bottomGlassClearance = if (useRail) 12.dp else 86.dp
 
     // Layer 1: Ambient Canvas + Active Screen Content captured by rootBackdrop
     Box(modifier = Modifier.fillMaxSize().layerBackdrop(rootBackdrop)) {

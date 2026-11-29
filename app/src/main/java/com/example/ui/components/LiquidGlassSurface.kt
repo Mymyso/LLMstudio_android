@@ -1,30 +1,21 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -32,13 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,13 +31,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
@@ -60,9 +41,8 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 val LocalIsDarkTheme = compositionLocalOf { false }
 
@@ -75,22 +55,53 @@ data class GlassNavItem(
   val onClick: () -> Unit,
 )
 
+/**
+ * Applies the real Kyant0/Backdrop liquid-glass look (verified against the published
+ * `io.github.kyant0:backdrop-android:2.0.1` sources — the HighlightStyle/Shadow/lens()
+ * signatures below are read straight from that jar, not guessed from documentation that
+ * could not be fetched):
+ *  - [com.kyant.backdrop.effects.vibrancy], [com.kyant.backdrop.effects.blur],
+ *    [com.kyant.backdrop.effects.lens] for the base frosted/refractive surface.
+ *  - `chromaticAberration = true` by default: the lens effect's real RGB-channel dispersion
+ *    at the refracted edge — the colour-fringing look that is the signature of Apple's
+ *    actual Liquid Glass material.
+ *  - `depthEffect = true` by default: the lens effect's other real parameter, skewing the
+ *    refraction to read as a thicker/more three-dimensional piece of glass. This is a more
+ *    opinionated, stronger look than the library's own default (`false`) — if any surface
+ *    reads as too heavy, pass `depthEffect = false` for that call site.
+ *  - `highlight = { Highlight.Ambient }`: previously `Highlight.Default`, which draws a
+ *    directional 45°-angled bright stroke (`HighlightStyle.Default`) — that single-direction
+ *    specular line is what read as an unwanted "white border" on this dark theme.
+ *    `Highlight.Ambient` keeps a highlight (so edges aren't totally flat) but uses
+ *    `HighlightStyle.Ambient`, which blends from all sides rather than one bright edge —
+ *    confirmed from the HighlightStyle source to use `DrawScope.DefaultBlendMode` (SrcOver)
+ *    and a lower default intensity (0.38 vs Default's 0.5 alpha, both resolved against this
+ *    theme's dark tint below), instead of `Default`'s `BlendMode.Plus` which is what made the
+ *    stroke read as bright white regardless of the surface tint under it. If still too
+ *    visible, pass `highlight = null` for that call site to go back to no rim light at all.
+ *  - `innerShadow = { InnerShadow.Default }`: a soft inward shadow along the same edge,
+ *    confirmed from the InnerShadow/InnerShadowModifier source as a real, independent
+ *    `drawBackdrop` parameter this project was not passing — it reads as a slight concave
+ *    "pressed into glass" depth cue rather than a flat tinted rectangle.
+ */
 @Composable
 fun Modifier.liquidGlass(
   backdrop: Backdrop?,
   isDarkTheme: Boolean = LocalIsDarkTheme.current,
-  shape: Shape = RoundedCornerShape(24.dp),
-  blurRadius: Dp = 6.dp,
-  refractionHeight: Dp = 18.dp,
-  refractionAmount: Dp = 36.dp,
-  surfaceAlpha: Float = if (isDarkTheme) 0.42f else 0.24f,
+  shape: Shape = RoundedCornerShape(22.dp),
+  blurRadius: Dp = 18.dp,
+  refractionHeight: Dp = 10.dp,
+  refractionAmount: Dp = 20.dp,
+  chromaticAberration: Boolean = true,
+  depthEffect: Boolean = true,
+  surfaceAlpha: Float = if (isDarkTheme) 0.72f else 0.78f,
 ): Modifier {
   if (backdrop == null) return this
   val tintColor =
     if (isDarkTheme) {
-      Color(0xFF1F1E1C).copy(alpha = surfaceAlpha)
+      Color(0xFF242320).copy(alpha = surfaceAlpha)
     } else {
-      Color.White.copy(alpha = surfaceAlpha)
+      Color(0xFFFAF9F5).copy(alpha = surfaceAlpha)
     }
   return this.drawBackdrop(
     backdrop = backdrop,
@@ -98,10 +109,16 @@ fun Modifier.liquidGlass(
     effects = {
       vibrancy()
       blur(blurRadius.toPx())
-      lens(refractionHeight.toPx(), refractionAmount.toPx(), depthEffect = true)
+      lens(
+        refractionHeight.toPx(),
+        refractionAmount.toPx(),
+        depthEffect = depthEffect,
+        chromaticAberration = chromaticAberration,
+      )
     },
-    highlight = { Highlight.Default },
+    highlight = { Highlight.Ambient },
     shadow = { Shadow.Default },
+    innerShadow = { InnerShadow.Default },
     onDrawSurface = { drawRect(tintColor) },
   )
 }
@@ -113,189 +130,80 @@ fun LiquidGlassBottomBar(
   isDarkTheme: Boolean = LocalIsDarkTheme.current,
   modifier: Modifier = Modifier,
 ) {
-  if (items.isEmpty()) return
   val colors = MaterialTheme.colorScheme
-  val scope = rememberCoroutineScope()
-  val density = LocalDensity.current
-
-  val selectedIndex = items.indexOfFirst { it.selected }.coerceAtLeast(0)
-  val indicatorPos = remember { Animatable(selectedIndex.toFloat()) }
-  val pressScale = remember { Animatable(1f) }
-  var isDragging by remember { mutableStateOf(false) }
-
-  LaunchedEffect(selectedIndex, isDragging) {
-    if (!isDragging) {
-      indicatorPos.animateTo(
-        targetValue = selectedIndex.toFloat(),
-        animationSpec =
-          spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-          ),
-      )
-    }
-  }
-
   val capsuleTint =
-    if (isDarkTheme) Color(0xFF1E1D1B).copy(alpha = 0.44f)
-    else Color.White.copy(alpha = 0.26f)
-  val dropletBaseTint =
-    if (isDarkTheme) Color(0xFF3A3732).copy(alpha = 0.46f)
-    else Color.White.copy(alpha = 0.34f)
-  val dropletAccentTint = colors.primary.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+    if (isDarkTheme) Color(0xFF242320).copy(alpha = 0.74f)
+    else Color(0xFFFAF9F5).copy(alpha = 0.80f)
+  val activePillTint =
+    if (isDarkTheme) colors.primary.copy(alpha = 0.22f)
+    else colors.primary.copy(alpha = 0.14f)
 
   Box(
-    modifier = modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
+    modifier = modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
     contentAlignment = Alignment.Center,
   ) {
-    BoxWithConstraints(
+    Row(
       modifier =
-        Modifier.width(236.dp)
-          .height(48.dp)
+        Modifier.height(58.dp)
           .drawBackdrop(
             backdrop = backdrop,
             shape = { CircleShape },
             effects = {
               vibrancy()
-              blur(6f.dp.toPx())
-              lens(14f.dp.toPx(), 28f.dp.toPx(), depthEffect = true)
+              blur(22f.dp.toPx())
+              lens(14f.dp.toPx(), 28f.dp.toPx(), depthEffect = true, chromaticAberration = true)
             },
-            highlight = { Highlight.Default },
+            highlight = { Highlight.Ambient },
             shadow = { Shadow.Default },
+            innerShadow = { InnerShadow.Default },
             onDrawSurface = { drawRect(capsuleTint) },
           )
-          .padding(horizontal = 4.dp, vertical = 4.dp)
+          .padding(horizontal = 7.dp, vertical = 5.dp),
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      val slotWidthDp = maxWidth / items.size
-      val slotWidthPx = with(density) { slotWidthDp.toPx() }.coerceAtLeast(1f)
-      val maxIndex = (items.size - 1).toFloat()
-
-      Box(
-        modifier =
-          Modifier.fillMaxSize().pointerInput(items.size, slotWidthPx) {
-            detectHorizontalDragGestures(
-              onDragStart = {
-                isDragging = true
-                scope.launch {
-                  pressScale.animateTo(
-                    1.10f,
-                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-                  )
-                }
-              },
-              onHorizontalDrag = { change, dragAmount ->
-                change.consume()
-                scope.launch {
-                  val next = (indicatorPos.value + dragAmount / slotWidthPx).coerceIn(0f, maxIndex)
-                  indicatorPos.snapTo(next)
-                }
-              },
-              onDragEnd = {
-                val targetIndex = indicatorPos.value.roundToInt().coerceIn(0, items.lastIndex)
-                isDragging = false
-                items[targetIndex].onClick()
-                scope.launch {
-                  indicatorPos.animateTo(
-                    targetValue = targetIndex.toFloat(),
-                    animationSpec =
-                      spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                      ),
-                  )
-                }
-                scope.launch {
-                  pressScale.animateTo(
-                    1f,
-                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-                  )
-                }
-              },
-              onDragCancel = {
-                val targetIndex = indicatorPos.value.roundToInt().coerceIn(0, items.lastIndex)
-                isDragging = false
-                scope.launch {
-                  indicatorPos.animateTo(
-                    targetValue = targetIndex.toFloat(),
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy),
-                  )
-                }
-                scope.launch { pressScale.animateTo(1f) }
-              },
-            )
-          }
-      ) {
-        // Draggable Liquid Glass Droplet Pill Indicator
+      items.forEach { item ->
         Box(
           modifier =
-            Modifier.offset { IntOffset((indicatorPos.value * slotWidthPx).roundToInt(), 0) }
-              .width(slotWidthDp)
-              .fillMaxHeight()
-              .graphicsLayer {
-                scaleX = pressScale.value
-                scaleY = pressScale.value
-              }
-              .drawBackdrop(
-                backdrop = backdrop,
-                shape = { CircleShape },
-                effects = {
-                  vibrancy()
-                  blur(3f.dp.toPx())
-                  lens(22f.dp.toPx(), 44f.dp.toPx(), depthEffect = true, chromaticAberration = true)
-                },
-                highlight = { Highlight.Default },
-                shadow = { Shadow.Default },
-                onDrawSurface = {
-                  drawRect(dropletBaseTint)
-                  drawRect(dropletAccentTint)
-                },
+            Modifier.fillMaxHeight()
+              .clip(CircleShape)
+              .then(
+                if (item.selected) {
+                  Modifier.drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { CircleShape },
+                    effects = {
+                      vibrancy()
+                      blur(8f.dp.toPx())
+                    },
+                    highlight = { Highlight.Ambient },
+                    onDrawSurface = { drawRect(activePillTint) },
+                  )
+                } else {
+                  Modifier
+                }
               )
-        )
-
-        // Tab Labels & Icons Overlay
-        Row(
-          modifier = Modifier.fillMaxSize(),
-          verticalAlignment = Alignment.CenterVertically,
+              .clickable(onClick = item.onClick)
+              .minimumInteractiveComponentSize()
+              .padding(horizontal = 18.dp)
+              .testTag(item.testTag),
+          contentAlignment = Alignment.Center,
         ) {
-          val activeVisualIndex = indicatorPos.value.roundToInt().coerceIn(0, items.lastIndex)
-          items.forEachIndexed { idx, item ->
-            val visuallySelected = if (isDragging) idx == activeVisualIndex else item.selected
-            Box(
-              modifier =
-                Modifier.weight(1f)
-                  .fillMaxHeight()
-                  .clip(CircleShape)
-                  .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                  ) {
-                    scope.launch {
-                      pressScale.animateTo(1.08f, spring(stiffness = Spring.StiffnessMedium))
-                      pressScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
-                    }
-                    item.onClick()
-                  }
-                  .minimumInteractiveComponentSize()
-                  .testTag(item.testTag),
-              contentAlignment = Alignment.Center,
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-              ) {
-                Icon(
-                  imageVector = if (visuallySelected) item.selectedIcon else item.unselectedIcon,
-                  contentDescription = item.label,
-                  tint = if (visuallySelected) colors.primary else colors.onSurface,
-                  modifier = Modifier.size(16.dp),
-                )
-                Text(
-                  text = item.label,
-                  style = MaterialTheme.typography.labelSmall,
-                  color = if (visuallySelected) colors.primary else colors.onSurface,
-                )
-              }
-            }
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Icon(
+              imageVector = if (item.selected) item.selectedIcon else item.unselectedIcon,
+              contentDescription = item.label,
+              tint = if (item.selected) colors.primary else colors.onSurfaceVariant,
+              modifier = Modifier.size(19.dp),
+            )
+            Text(
+              text = item.label,
+              style = MaterialTheme.typography.labelMedium,
+              color = if (item.selected) colors.primary else colors.onSurface,
+            )
           }
         }
       }
@@ -312,9 +220,11 @@ fun LiquidGlassNavRail(
 ) {
   val colors = MaterialTheme.colorScheme
   val railTint =
-    if (isDarkTheme) Color(0xFF1E1D1B).copy(alpha = 0.46f)
-    else Color.White.copy(alpha = 0.52f)
-  val activeTint = colors.primary.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
+    if (isDarkTheme) Color(0xFF242320).copy(alpha = 0.74f)
+    else Color(0xFFFAF9F5).copy(alpha = 0.80f)
+  val activeTint =
+    if (isDarkTheme) colors.primary.copy(alpha = 0.22f)
+    else colors.primary.copy(alpha = 0.14f)
 
   Column(
     modifier =
@@ -328,11 +238,12 @@ fun LiquidGlassNavRail(
           shape = { RoundedCornerShape(28.dp) },
           effects = {
             vibrancy()
-            blur(6f.dp.toPx())
-            lens(18f.dp.toPx(), 36f.dp.toPx(), depthEffect = true)
+            blur(22f.dp.toPx())
+            lens(14f.dp.toPx(), 28f.dp.toPx(), depthEffect = true, chromaticAberration = true)
           },
-          highlight = { Highlight.Default },
+          highlight = { Highlight.Ambient },
           shadow = { Shadow.Default },
+          innerShadow = { InnerShadow.Default },
           onDrawSurface = { drawRect(railTint) },
         )
         .padding(vertical = 14.dp, horizontal = 8.dp),
@@ -348,12 +259,8 @@ fun LiquidGlassNavRail(
                 Modifier.drawBackdrop(
                   backdrop = backdrop,
                   shape = { RoundedCornerShape(18.dp) },
-                  effects = {
-                    vibrancy()
-                    blur(3f.dp.toPx())
-                    lens(16f.dp.toPx(), 32f.dp.toPx(), depthEffect = true)
-                  },
-                  highlight = { Highlight.Default },
+                  effects = { vibrancy() },
+                  highlight = { Highlight.Ambient },
                   onDrawSurface = { drawRect(activeTint) },
                 )
               } else {
@@ -389,61 +296,35 @@ fun LiquidAmbientCanvas(
   modifier: Modifier = Modifier,
 ) {
   val bg = MaterialTheme.colorScheme.background
-  val cyanOrb = Color(0xFF00E5FF)
-  val violetOrb = Color(0xFF7C3AED)
-  val coralOrb = Color(0xFFFF4D6D)
-  val emeraldOrb = Color(0xFF10B981)
+  val primary = MaterialTheme.colorScheme.primary
+  val secondary = MaterialTheme.colorScheme.secondary
 
   Canvas(modifier = modifier.fillMaxSize()) {
     drawRect(color = bg)
 
-    val topLeftAlpha = if (isDarkTheme) 0.38f else 0.36f
-    val topRightAlpha = if (isDarkTheme) 0.30f else 0.30f
-    val bottomRightAlpha = if (isDarkTheme) 0.36f else 0.34f
-    val bottomLeftAlpha = if (isDarkTheme) 0.28f else 0.28f
+    val warmWashAlpha = if (isDarkTheme) 0.08f else 0.06f
+    val coolWashAlpha = if (isDarkTheme) 0.06f else 0.05f
 
     drawCircle(
       brush =
         Brush.radialGradient(
-          colors = listOf(cyanOrb.copy(alpha = topLeftAlpha), Color.Transparent),
-          center = Offset(size.width * 0.14f, size.height * 0.12f),
-          radius = size.maxDimension * 0.46f,
+          colors = listOf(primary.copy(alpha = warmWashAlpha), Color.Transparent),
+          center = Offset(size.width * 0.18f, size.height * 0.16f),
+          radius = size.maxDimension * 0.52f,
         ),
-      center = Offset(size.width * 0.14f, size.height * 0.12f),
-      radius = size.maxDimension * 0.46f,
+      center = Offset(size.width * 0.18f, size.height * 0.16f),
+      radius = size.maxDimension * 0.52f,
     )
 
     drawCircle(
       brush =
         Brush.radialGradient(
-          colors = listOf(coralOrb.copy(alpha = topRightAlpha), Color.Transparent),
-          center = Offset(size.width * 0.86f, size.height * 0.16f),
-          radius = size.maxDimension * 0.40f,
+          colors = listOf(secondary.copy(alpha = coolWashAlpha), Color.Transparent),
+          center = Offset(size.width * 0.85f, size.height * 0.80f),
+          radius = size.maxDimension * 0.55f,
         ),
-      center = Offset(size.width * 0.86f, size.height * 0.16f),
-      radius = size.maxDimension * 0.40f,
-    )
-
-    drawCircle(
-      brush =
-        Brush.radialGradient(
-          colors = listOf(violetOrb.copy(alpha = bottomRightAlpha), Color.Transparent),
-          center = Offset(size.width * 0.84f, size.height * 0.86f),
-          radius = size.maxDimension * 0.50f,
-        ),
-      center = Offset(size.width * 0.84f, size.height * 0.86f),
-      radius = size.maxDimension * 0.50f,
-    )
-
-    drawCircle(
-      brush =
-        Brush.radialGradient(
-          colors = listOf(emeraldOrb.copy(alpha = bottomLeftAlpha), Color.Transparent),
-          center = Offset(size.width * 0.16f, size.height * 0.88f),
-          radius = size.maxDimension * 0.42f,
-        ),
-      center = Offset(size.width * 0.16f, size.height * 0.88f),
-      radius = size.maxDimension * 0.42f,
+      center = Offset(size.width * 0.85f, size.height * 0.80f),
+      radius = size.maxDimension * 0.55f,
     )
   }
 }

@@ -27,7 +27,7 @@ class EdgeLlmConverters {
 
 @Database(
   entities = [LocalModelEntity::class, ChatSessionEntity::class, ChatMessageEntity::class],
-  version = 1,
+  version = 2, // v2: added LocalModelEntity.tokenizerPath (see HfTokenizer integration).
   exportSchema = false,
 )
 @TypeConverters(EdgeLlmConverters::class)
@@ -48,6 +48,9 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "edgellm_terminal.db",
               )
+              // No published users yet on this scaffold; destructive migration keeps local
+              // dev builds working across the v1 -> v2 schema bump instead of crashing.
+              .fallbackToDestructiveMigration()
               .build()
               .also { instance = it }
         }

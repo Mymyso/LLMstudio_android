@@ -5,6 +5,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
+import com.example.domain.engine.HfTokenizer
 import com.example.domain.model.InferenceTelemetry
 import java.io.File
 import java.nio.LongBuffer
@@ -21,6 +22,13 @@ import kotlinx.coroutines.withContext
  * Real ONNX Runtime Android inference engine (OrtEnvironment + OrtSession).
  * Supports inspecting arbitrary .onnx models (including 25M-30M BiCrossGate int8)
  * and executing autoregressive token decoding loops over INT64/INT32 sequence inputs.
+ *
+ * Text <-> token-id conversion uses a real vocab-aware [HfTokenizer] when one has been
+ * attached via [attachTokenizer] (loaded from a model's tokenizer.json). Without one, it
+ * falls back to a raw UTF-8 byte-as-token-id scheme that only produces valid text for a
+ * model that was itself trained on that exact byte-level scheme — this fallback is kept
+ * for such models, but is no longer the only option, and callers should prefer attaching
+ * a real tokenizer whenever the ONNX checkpoint ships one.
  */
 class OnnxInferenceEngine : InferenceEngine {
 
@@ -30,6 +38,12 @@ class OnnxInferenceEngine : InferenceEngine {
   private var primaryInputType: OnnxJavaType = OnnxJavaType.INT64
   private var outputLogitName: String = ""
   private val cancelRequested = AtomicBoolean(false)
+  private var tokenizer: HfTokenizer? = null
+
+  /** Attach (or clear, with null) a real tokenizer loaded from the model's tokenizer.json. */
+  fun attachTokenizer(tokenizer: HfTokenizer?) {
+    this.tokenizer = tokenizer
+  }
 
   fun inspectModelMetadata(path: String): Result<String> {
     return runCatching {
@@ -109,8 +123,15 @@ class OnnxInferenceEngine : InferenceEngine {
       val startNs = System.nanoTime()
       var ttftMs = 0L
       val generatedText = StringBuilder()
-      // Byte-level UTF-8 token ID encoding baseline when external tokenizer.json is absent.
-      val tokenBuffer = formattedPrompt.toByteArray(Charsets.UTF_8).map { (it.toInt() and 0xFF).toLong() }.toMutableList()
+      val activeTokenizer = tokenizer
+      val tokenBuffer: MutableList<Long> =
+        if (activeTokenizer != null) {
+          activeTokenizer.encode(formattedPrompt, addBos = true).map { it.toLong() }.toMutableList()
+        } else {
+          // No tokenizer.json attached: fall back to treating raw UTF-8 bytes as token ids.
+          // Only produces coherent text for a model actually trained on this exact scheme.
+          formattedPrompt.toByteArray(Charsets.UTF_8).map { (it.toInt() and 0xFF).toLong() }.toMutableList()
+        }
       if (tokenBuffer.isEmpty()) tokenBuffer.add(1L)
 
       var tokensGenerated = 0
@@ -138,13 +159,20 @@ class OnnxInferenceEngine : InferenceEngine {
             ttftMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
           }
 
-          if (nextTokenId == 0L || nextTokenId == 2L) break
+          val isEos =
+            if (activeTokenizer != null) activeTokenizer.isEos(nextTokenId.toInt())
+            else nextTokenId == 0L || nextTokenId == 2L
+          if (isEos) break
           tokenBuffer.add(nextTokenId)
           tokensGenerated++
 
-          val byteVal = nextTokenId.toInt() and 0xFF
-          utf8Pending.add(byteVal.toByte())
-          val piece = flushCompleteUtf8(utf8Pending)
+          val piece =
+            if (activeTokenizer != null) {
+              activeTokenizer.decodeToken(nextTokenId.toInt())
+            } else {
+              utf8Pending.add((nextTokenId.toInt() and 0xFF).toByte())
+              flushCompleteUtf8(utf8Pending)
+            }
           if (piece.isNotEmpty()) {
             generatedText.append(piece)
             emit(GenerationEvent.Token(piece))

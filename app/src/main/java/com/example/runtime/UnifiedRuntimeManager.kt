@@ -1,6 +1,7 @@
 package com.example.runtime
 
 import android.content.Context
+import com.example.domain.engine.HfTokenizer
 import com.example.data.local.LocalModelEntity
 import com.example.domain.engine.MemoryEstimator
 import com.example.domain.model.BackendType
@@ -50,6 +51,13 @@ class UnifiedRuntimeManager(
 
     _status.value = RuntimeStatus.Loading(model.name, model.backend)
     unloadInternal()
+
+    if (model.backend == BackendType.ONNX) {
+      val tokenizer = model.tokenizerPath?.let { path ->
+        runCatching { HfTokenizer.tryLoad(java.io.File(path)) }.getOrNull()
+      }
+      onnxEngine.attachTokenizer(tokenizer)
+    }
 
     val engine: InferenceEngine =
       when (model.backend) {

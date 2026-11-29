@@ -23,6 +23,10 @@ data class LocalModelEntity(
   val verificationStatus: ModelVerificationStatus = ModelVerificationStatus.UNVERIFIED_IMPORT,
   val localPath: String? = null,
   val sourceUrl: String = "",
+  // Path to an imported tokenizer.json (HuggingFace format). ONNX models without one fall
+  // back to a raw-byte scheme in OnnxInferenceEngine; GGUF models ignore this (llama.cpp
+  // reads its own tokenizer from the GGUF file's embedded metadata).
+  val tokenizerPath: String? = null,
   val summary: String = "",
   val metadataSummary: String = "",
   val isDownloaded: Boolean = false,
